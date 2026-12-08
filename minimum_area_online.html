@@ -1,0 +1,2904 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Minimum Area Online</title>
+  <!-- PeerJS CDN for Serverless P2P Multiplayer (2-4 Players on GitHub Pages) -->
+  <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
+  <style>
+    :root {
+      --bg-main: #f4f6f8;
+      --panel-bg: #ffffff;
+      --primary: #e65100;
+      --secondary: #00796b;
+      --text-dark: #222222;
+      --text-muted: #555555;
+      --border-line: #d0d7de;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    body {
+      background: var(--bg-main);
+      color: var(--text-dark);
+      font-family: -apple-system, BlinkMacSystemFont, "Hiragino Kaku Gothic ProN", "Yu Gothic", Meiryo, sans-serif;
+      overflow: hidden;
+      width: 100vw;
+      height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      touch-action: manipulation;
+    }
+
+    /* Top Bar */
+    #top-bar {
+      width: 100%;
+      max-width: 1100px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 8px 14px;
+      background: #ffffff;
+      border-bottom: 1px solid var(--border-line);
+      z-index: 20;
+      flex-shrink: 0;
+    }
+
+    .logo {
+      font-size: clamp(1rem, 3.6vw, 1.25rem);
+      font-weight: 700;
+      color: var(--text-dark);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .top-btns {
+      display: flex;
+      gap: 8px;
+    }
+
+    .pill-btn {
+      background: #ffffff;
+      border: 1px solid var(--border-line);
+      color: var(--text-dark);
+      border-radius: 6px;
+      padding: 5px 12px;
+      font-family: inherit;
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .pill-btn:active {
+      background: #eeeeee;
+    }
+
+    .pill-btn.danger {
+      border-color: #d32f2f;
+      color: #d32f2f;
+    }
+
+    /* Main Arena Wrapper */
+    #arena-wrapper {
+      position: relative;
+      width: 100%;
+      max-width: 1100px;
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+    }
+
+    /* Overlays */
+    .overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(244, 246, 248, 0.96);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-start;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      padding: 20px 14px 36px;
+      z-index: 15;
+    }
+
+    @media (min-height: 760px) and (min-width: 768px) {
+      .overlay {
+        justify-content: center;
+      }
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    .hero-title {
+      font-size: clamp(1.5rem, 5vw, 2.3rem);
+      font-weight: 700;
+      color: var(--text-dark);
+      text-align: center;
+      margin-bottom: 14px;
+    }
+
+    .hero-sub {
+      font-size: 0.9rem;
+      color: var(--text-muted);
+      font-weight: 600;
+      margin-bottom: 14px;
+      text-align: center;
+    }
+
+    .card {
+      background: var(--panel-bg);
+      border: 1px solid var(--border-line);
+      border-radius: 10px;
+      padding: 16px;
+      width: 100%;
+      max-width: 620px;
+      flex-shrink: 0;
+    }
+
+    .sec-title {
+      font-size: 0.85rem;
+      font-weight: 700;
+      color: var(--text-dark);
+      margin-bottom: 8px;
+    }
+
+    /* Mode Selector */
+    .mode-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+
+    .mode-btn {
+      padding: 10px 8px;
+      border-radius: 8px;
+      border: 1.5px solid var(--border-line);
+      background: #f8f9fa;
+      color: var(--text-dark);
+      font-family: inherit;
+      font-weight: 700;
+      font-size: 0.88rem;
+      cursor: pointer;
+    }
+
+    .mode-btn.active {
+      border-color: var(--primary);
+      background: #fff3e0;
+      color: #bf360c;
+    }
+
+    /* Animal Grid */
+    .animal-grid {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 6px;
+      margin-bottom: 16px;
+    }
+
+    @media (max-width: 580px) {
+      .animal-grid {
+        grid-template-columns: repeat(3, 1fr);
+      }
+    }
+
+    .animal-card {
+      border: 1.5px solid var(--border-line);
+      border-radius: 8px;
+      padding: 10px 4px;
+      background: #ffffff;
+      text-align: center;
+      cursor: pointer;
+    }
+
+    .animal-card.selected {
+      border-color: var(--primary);
+      background: #fff3e0;
+    }
+
+    .animal-emoji {
+      width: 48px;
+      height: 44px;
+      margin: 0 auto 4px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .animal-name {
+      font-size: 0.8rem;
+      font-weight: 700;
+    }
+
+    /* Stage Grid */
+    .stage-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+
+    @media (max-width: 520px) {
+      .stage-grid {
+        grid-template-columns: repeat(2, 1fr);
+      }
+    }
+
+    .stage-card {
+      border: 1.5px solid var(--border-line);
+      border-radius: 8px;
+      padding: 8px 6px;
+      background: #ffffff;
+      text-align: center;
+      cursor: pointer;
+    }
+
+    .stage-card.selected {
+      border-color: var(--secondary);
+      background: #e0f2f1;
+    }
+
+    .stage-emoji {
+      width: 44px;
+      height: 36px;
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .pixel-icon {
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+      display: block;
+    }
+
+    .animal-name {
+      font-size: 0.8rem;
+      font-weight: 700;
+    }
+
+    /* Stage Grid */
+    .stage-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+
+    @media (max-width: 520px) {
+      .stage-grid {
+        grid-template-columns: repeat(2, 1fr);
+      }
+    }
+
+    .stage-card {
+      border: 1.5px solid var(--border-line);
+      border-radius: 8px;
+      padding: 8px 6px;
+      background: #ffffff;
+      text-align: center;
+      cursor: pointer;
+    }
+
+    .stage-card.selected {
+      border-color: var(--secondary);
+      background: #e0f2f1;
+    }
+
+    .stage-emoji {
+      font-size: 1.5rem;
+      line-height: 1.15;
+    }
+
+    .stage-name {
+      font-size: 0.8rem;
+      font-weight: 700;
+      margin-top: 2px;
+    }
+
+    /* Sub panels */
+    .sub-box {
+      background: #f8f9fa;
+      border: 1px solid var(--border-line);
+      border-radius: 8px;
+      padding: 12px;
+      margin-bottom: 16px;
+    }
+
+    .count-row {
+      display: flex;
+      gap: 8px;
+    }
+
+    .count-btn {
+      flex: 1;
+      padding: 8px;
+      border-radius: 6px;
+      border: 1.5px solid var(--border-line);
+      background: #fff;
+      font-family: inherit;
+      font-weight: 700;
+      font-size: 0.85rem;
+      color: var(--text-dark);
+      cursor: pointer;
+    }
+
+    .count-btn.active {
+      background: var(--secondary);
+      border-color: var(--secondary);
+      color: #fff;
+    }
+
+    /* Online Panel */
+    .online-cols {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    @media (max-width: 580px) {
+      .online-cols {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .room-card {
+      background: #fff;
+      border: 1px solid var(--border-line);
+      border-radius: 8px;
+      padding: 10px;
+    }
+
+    .room-card h4 {
+      font-size: 0.8rem;
+      color: var(--text-dark);
+      margin-bottom: 6px;
+    }
+
+    .input-row {
+      display: flex;
+      gap: 6px;
+    }
+
+    .room-input {
+      flex: 1;
+      min-width: 0;
+      padding: 7px 10px;
+      border: 1px solid var(--border-line);
+      border-radius: 6px;
+      font-family: monospace;
+      font-size: 0.85rem;
+      font-weight: 700;
+      color: var(--text-dark);
+      background: #f8f9fa;
+    }
+
+    .mini-btn {
+      padding: 7px 12px;
+      border: none;
+      border-radius: 6px;
+      background: var(--secondary);
+      color: #fff;
+      font-family: inherit;
+      font-weight: 700;
+      font-size: 0.8rem;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .mini-btn.orange {
+      background: var(--primary);
+    }
+
+    .lobby-list {
+      margin-top: 10px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .player-badge {
+      background: #e0f2f1;
+      border: 1px solid var(--secondary);
+      border-radius: 6px;
+      padding: 3px 10px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: #004d40;
+    }
+
+    .status-msg {
+      margin-top: 6px;
+      font-size: 0.75rem;
+      font-weight: 600;
+      color: var(--text-muted);
+    }
+
+    /* Big Start Button */
+    .play-btn {
+      width: 100%;
+      padding: 13px;
+      border: none;
+      border-radius: 8px;
+      background: var(--primary);
+      color: #fff;
+      font-family: inherit;
+      font-size: 1.05rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .play-btn:active {
+      background: #bf360c;
+    }
+
+    /* Jump & Special Controller */
+    #jump-footer {
+      display: none;
+      width: 100%;
+      max-width: 1100px;
+      padding: 10px 14px max(16px, env(safe-area-inset-bottom));
+      background: #ffffff;
+      border-top: 1px solid var(--border-line);
+      z-index: 25;
+      flex-shrink: 0;
+      gap: 10px;
+    }
+
+    #jump-footer.active {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+    }
+
+    #big-jump-btn {
+      flex: 1.45;
+      max-width: 440px;
+      height: 70px;
+      border: 2px solid #e65100;
+      border-radius: 12px;
+      background: #ffb300;
+      color: #222222;
+      font-family: inherit;
+      font-size: 1.15rem;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      touch-action: none;
+    }
+
+    #big-jump-btn:active, #big-jump-btn.pressed {
+      background: #ffa000;
+    }
+
+    #special-btn {
+      flex: 1;
+      max-width: 260px;
+      height: 70px;
+      border: 2px solid #006064;
+      border-radius: 12px;
+      background: #00838f;
+      color: #ffffff;
+      font-family: inherit;
+      font-size: 1.05rem;
+      font-weight: 700;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      line-height: 1.2;
+      cursor: pointer;
+      touch-action: none;
+    }
+
+    #special-btn span.sub {
+      font-size: 0.75rem;
+      font-weight: 600;
+    }
+
+    #special-btn:active, #special-btn.pressed {
+      background: #006064;
+    }
+
+    #special-btn.cooldown {
+      border-color: #78909c;
+      background: #90a4ae;
+      color: #ffffff;
+    }
+
+    /* Rules Modal */
+    .modal-box {
+      background: #fff;
+      border: 1px solid var(--border-line);
+      border-radius: 10px;
+      padding: 18px;
+      max-width: 560px;
+      width: 94%;
+      max-height: 85vh;
+      overflow-y: auto;
+    }
+
+    .rule-item {
+      background: #f8f9fa;
+      border: 1px solid #e0e0e0;
+      border-radius: 8px;
+      padding: 10px 12px;
+      margin-bottom: 8px;
+      font-size: 0.82rem;
+      line-height: 1.5;
+    }
+
+    /* Toast */
+    #toast {
+      position: fixed;
+      top: 56px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #333333;
+      color: #fff;
+      padding: 8px 16px;
+      border-radius: 6px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      z-index: 100;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s;
+    }
+
+    #toast.show {
+      opacity: 1;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Top Header -->
+  <header id="top-bar">
+    <div class="logo">Minimum Area Online</div>
+    <div class="top-btns">
+      <button class="pill-btn" id="btn-rules">ルール</button>
+      <button class="pill-btn" id="btn-sound">音: ON</button>
+      <button class="pill-btn danger hidden" id="btn-leave">もどる</button>
+    </div>
+  </header>
+
+  <!-- Main Canvas Arena -->
+  <main id="arena-wrapper">
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- Lobby / Title Screen -->
+    <section id="lobby-overlay" class="overlay">
+      <h1 class="hero-title">Minimum Area Online</h1>
+
+      <div class="card">
+        <div class="sec-title">モード</div>
+        <div class="mode-row">
+          <button class="mode-btn active" data-mode="cpu">VS CPU</button>
+          <button class="mode-btn" data-mode="online">オンライン対戦 (2〜4人)</button>
+        </div>
+
+        <div class="sec-title">キャラクター</div>
+        <div class="animal-grid" id="animal-grid">
+          <div class="animal-card selected" data-animal="cat">
+            <div class="animal-emoji" data-px-icon="cat"></div>
+            <div class="animal-name">ネコ</div>
+          </div>
+          <div class="animal-card" data-animal="rabbit">
+            <div class="animal-emoji" data-px-icon="rabbit"></div>
+            <div class="animal-name">ウサギ</div>
+          </div>
+          <div class="animal-card" data-animal="bear">
+            <div class="animal-emoji" data-px-icon="bear"></div>
+            <div class="animal-name">クマ</div>
+          </div>
+          <div class="animal-card" data-animal="fox">
+            <div class="animal-emoji" data-px-icon="fox"></div>
+            <div class="animal-name">キツネ</div>
+          </div>
+          <div class="animal-card" data-animal="turtle">
+            <div class="animal-emoji" data-px-icon="turtle"></div>
+            <div class="animal-name">ジャイアントタートル</div>
+          </div>
+        </div>
+
+        <div class="sec-title">ステージ</div>
+        <div class="stage-grid" id="stage-grid">
+          <div class="stage-card selected" data-stage="meadow">
+            <div class="stage-emoji" data-px-icon="stage_meadow"></div>
+            <div class="stage-name">そうげん</div>
+          </div>
+          <div class="stage-card" data-stage="islands">
+            <div class="stage-emoji" data-px-icon="stage_islands"></div>
+            <div class="stage-name">うきじま</div>
+          </div>
+          <div class="stage-card" data-stage="volcano">
+            <div class="stage-emoji" data-px-icon="stage_volcano"></div>
+            <div class="stage-name">かざん</div>
+          </div>
+          <div class="stage-card" data-stage="space">
+            <div class="stage-emoji" data-px-icon="stage_space"></div>
+            <div class="stage-name">うちゅう</div>
+          </div>
+        </div>
+
+        <!-- CPU Count Panel -->
+        <div id="panel-cpu" class="sub-box">
+          <div class="sec-title" style="margin-bottom: 6px;">人数</div>
+          <div class="count-row">
+            <button class="count-btn" data-count="2">2人</button>
+            <button class="count-btn active" data-count="3">3人</button>
+            <button class="count-btn" data-count="4">4人</button>
+          </div>
+        </div>
+
+        <!-- Online Multiplayer Panel -->
+        <div id="panel-online" class="sub-box hidden">
+          <div class="online-cols">
+            <div class="room-card">
+              <h4>ルーム作成 (ホスト)</h4>
+              <div class="input-row">
+                <input type="text" id="my-room-id" class="room-input" readonly placeholder="ID生成中...">
+                <button class="mini-btn" id="btn-copy-id">コピー</button>
+              </div>
+              <div class="status-msg" id="host-msg">最大4人まで参加可能</div>
+            </div>
+            <div class="room-card">
+              <h4>ルーム参加 (ゲスト)</h4>
+              <div class="input-row">
+                <input type="text" id="join-room-id" class="room-input" placeholder="ルームID">
+                <button class="mini-btn orange" id="btn-join-room">参加</button>
+              </div>
+              <div class="status-msg" id="guest-msg">未接続</div>
+            </div>
+          </div>
+          <div class="lobby-list" id="lobby-players"></div>
+        </div>
+
+        <button class="play-btn" id="btn-start">スタート</button>
+      </div>
+    </section>
+
+    <!-- Winner Result Overlay -->
+    <section id="result-overlay" class="overlay hidden">
+      <div id="winner-emoji" style="width: 72px; height: 64px; margin: 0 auto 6px; display: flex; align-items: center; justify-content: center;"></div>
+      <h2 class="hero-title" id="winner-title">1P (ネコ) の勝ち</h2>
+      <div class="hero-sub" id="winner-sub">のこり残機: 10 / 10</div>
+      <div class="card" style="max-width: 400px; text-align: center;">
+        <div style="display: flex; gap: 10px;">
+          <button class="play-btn" id="btn-again" style="font-size: 0.95rem;">もういちど</button>
+          <button class="pill-btn" id="btn-to-lobby" style="padding: 12px 16px;">ロビーへ</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Rules Modal -->
+    <section id="rules-overlay" class="overlay hidden" style="z-index: 40;">
+      <div class="modal-box">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+          <h3 style="font-size: 1.05rem;">あそびかた</h3>
+          <button class="pill-btn" id="btn-close-rules">とじる</button>
+        </div>
+        <div class="rule-item">
+          <strong>基本操作</strong><br>
+          キャラは自動で左右に進みます。ジャンプボタンでジャンプ（ちょい押しで小ジャンプ）、空中で1回だけ方向転換できます。
+        </div>
+        <div class="rule-item">
+          <strong>特殊スキル</strong><br>
+          ネコ「ダイブ」(7秒)：前方に飛び込む<br>
+          ウサギ「大ジャンプ」(4秒)：高く跳ぶ<br>
+          クマ「咆哮」(13秒)：前方の敵を1秒痺れさせる<br>
+          キツネ「身代わり」(15秒 / 対象なし10秒)：近くの敵と位置を入れ替える<br>
+          タートル「甲羅」(12秒)：3秒間甲羅にこもり無敵（移動不可）＋解除時無敵
+        </div>
+        <div class="rule-item">
+          <strong>アイテム</strong><br>
+          ボム：真下に爆弾を落とし、8方向に衝撃波弾を放つ<br>
+          ダッシュ：速度アップ＆体当たり攻撃<br>
+          ソード：下方向に細長い攻撃判定<br>
+          マシンガン：前方に小型弾を連射<br>
+          ヘルメット：踏まれなくなる＆踏んだ敵にダメージ
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Jump + Character Special Button Footer -->
+  <footer id="jump-footer">
+    <button id="big-jump-btn">ジャンプ / 空中ターン</button>
+    <button id="special-btn">
+      <div style="display:flex; align-items:center; gap:6px;">
+        <span id="special-btn-icon" style="display:inline-flex; align-items:center;"></span>
+        <span id="special-btn-title">特殊スキル</span>
+      </div>
+      <span class="sub" id="special-btn-sub">OK</span>
+    </button>
+  </footer>
+
+  <div id="toast"></div>
+
+  <script>
+    /**
+     * Animal Arena Online
+     * One-button 2-4 player party action game with Web Audio & PeerJS P2P Multiplayer.
+     */
+
+    // =========================================================================
+    // 1. GAME CONSTANTS & DEFINITIONS
+    // =========================================================================
+    const WORLD_W = 1000;
+    const WORLD_H = 560;
+    const FLOOR_Y = 486;
+    const GRAVITY = 0.72;
+
+    const ANIMALS = {
+      cat: {
+        name: 'ネコ', emoji: '🐱', color: '#ff8f00',
+        speed: 3.45, jumpVy: -15.6, radius: 27, stompW: 34,
+        skillName: 'ダイブ', skillEmoji: '💨', skillCd: 7
+      },
+      rabbit: {
+        name: 'ウサギ', emoji: '🐰', color: '#f48fb1',
+        speed: 3.45, jumpVy: -15.6, radius: 27, stompW: 34,
+        skillName: '大ジャンプ', skillEmoji: '⬆️', skillCd: 4
+      },
+      bear: {
+        name: 'クマ', emoji: '🐻', color: '#8d6e63',
+        speed: 3.45, jumpVy: -15.6, radius: 27, stompW: 34,
+        skillName: '咆哮', skillEmoji: '⚡', skillCd: 13
+      },
+      fox: {
+        name: 'キツネ', emoji: '🦊', color: '#ef6c00',
+        speed: 3.45, jumpVy: -15.6, radius: 27, stompW: 34,
+        skillName: '身代わり', skillEmoji: '🔄', skillCd: 15
+      },
+      turtle: {
+        name: 'ジャイアントタートル', emoji: '🐢', color: '#2e7d32',
+        speed: 2.15, jumpVy: -15.2, radius: 36, stompW: 48,
+        skillName: '甲羅', skillEmoji: '🛡️', skillCd: 12
+      }
+    };
+
+    const STAGES = {
+      meadow: {
+        name: 'そうげん',
+        skyTop: '#81d4fa', skyBottom: '#e1f5fe',
+        floorBase: '#795548', floorTop: '#66bb6a',
+        platBase: '#8d6e63', platTop: '#81c784',
+        platforms: [
+          { x: 140, y: 356, w: 200, h: 18 },
+          { x: 660, y: 356, w: 200, h: 18 },
+          { x: 390, y: 245, w: 220, h: 18 }
+        ],
+        itemSpawns: [
+          { x: 240, y: 326 },
+          { x: 500, y: 215 },
+          { x: 760, y: 326 }
+        ]
+      },
+      islands: {
+        name: 'うきじま',
+        skyTop: '#4fc3f7', skyBottom: '#fff9c4',
+        floorBase: '#e6b87d', floorTop: '#4db6ac',
+        platBase: '#a1887f', platTop: '#aed581',
+        platforms: [
+          { x: 90, y: 375, w: 180, h: 18 },
+          { x: 730, y: 375, w: 180, h: 18 },
+          { x: 280, y: 275, w: 170, h: 18 },
+          { x: 550, y: 275, w: 170, h: 18 }
+        ],
+        itemSpawns: [
+          { x: 180, y: 345 },
+          { x: 500, y: 452 },
+          { x: 820, y: 345 }
+        ]
+      },
+      volcano: {
+        name: 'かざん',
+        skyTop: '#4e342e', skyBottom: '#ffccbc',
+        floorBase: '#3e2723', floorTop: '#ff5722',
+        platBase: '#5d4037', platTop: '#ff8a65',
+        platforms: [
+          { x: 170, y: 345, w: 190, h: 18 },
+          { x: 640, y: 345, w: 190, h: 18 },
+          { x: 410, y: 220, w: 180, h: 18 }
+        ],
+        itemSpawns: [
+          { x: 265, y: 315 },
+          { x: 500, y: 190 },
+          { x: 735, y: 315 }
+        ]
+      },
+      space: {
+        name: 'うちゅう',
+        isSpace: true,
+        skyTop: '#0d1128', skyBottom: '#1a237e',
+        floorBase: '#37474f', floorTop: '#78909c',
+        platBase: '#455a64', platTop: '#90a4ae',
+        platforms: [],
+        itemSpawns: [
+          { x: 220, y: 452 },
+          { x: 500, y: 452 },
+          { x: 780, y: 452 }
+        ]
+      }
+    };
+
+    const ITEM_TYPES = {
+      bomb: { name: 'ボム', color: '#ef5350' },
+      dash: { name: 'ダッシュ', color: '#ffb300' },
+      sword: { name: 'ソード', color: '#29b6f6' },
+      machinegun: { name: 'マシンガン', color: '#8e24aa' },
+      helmet: { name: 'ヘルメット', color: '#43a047' }
+    };
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      if (!el) return;
+      el.textContent = msg;
+      el.classList.add('show');
+      clearTimeout(showToast._t);
+      showToast._t = setTimeout(() => el.classList.remove('show'), 2600);
+    }
+
+    // =========================================================================
+    // 2. WEB AUDIO SYNTHESIZER (NO EXTERNAL AUDIO URLS)
+    // =========================================================================
+    const sfx = {
+      ctx: null,
+      muted: false,
+      init() {
+        if (!this.ctx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (AC) this.ctx = new AC();
+        }
+        if (this.ctx && this.ctx.state === 'suspended') {
+          this.ctx.resume().catch(() => {});
+        }
+      },
+      tone(freq, endFreq, dur, type = 'square', vol = 0.08) {
+        if (this.muted || !this.ctx) return;
+        try {
+          const now = this.ctx.currentTime;
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, now);
+          osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), now + dur);
+          gain.gain.setValueAtTime(vol, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now);
+          osc.stop(now + dur);
+        } catch (e) {}
+      },
+      jump() { this.tone(260, 520, 0.12, 'square', 0.07); },
+      airTurn() { this.tone(440, 660, 0.09, 'triangle', 0.07); },
+      stomp() { this.tone(180, 65, 0.18, 'sawtooth', 0.11); },
+      bounce() { this.tone(300, 220, 0.07, 'sine', 0.06); },
+      itemGet() { this.tone(520, 880, 0.16, 'triangle', 0.08); },
+      bombBoom() { this.tone(140, 38, 0.32, 'sawtooth', 0.13); },
+      shoot() { this.tone(680, 280, 0.05, 'square', 0.04); },
+      skillDive() { this.tone(360, 740, 0.14, 'triangle', 0.08); },
+      skillHighJump() { this.tone(300, 820, 0.2, 'square', 0.08); },
+      skillRoar() { this.tone(150, 75, 0.28, 'sawtooth', 0.11); },
+      skillSwap() { this.tone(480, 960, 0.16, 'sine', 0.08); },
+      skillShell() { this.tone(240, 140, 0.16, 'triangle', 0.09); },
+      win() {
+        this.tone(523, 523, 0.12, 'square', 0.08);
+        setTimeout(() => this.tone(659, 659, 0.12, 'square', 0.08), 120);
+        setTimeout(() => this.tone(784, 1046, 0.28, 'square', 0.09), 240);
+      }
+    };
+
+    // =========================================================================
+    // 3. PIXEL ART HELPERS & VISUAL EFFECTS
+    // =========================================================================
+    const PIXEL_PALETTE = {
+      'K': '#000000', // Crisp black outline
+      'W': '#ffffff', // Pure white fur
+      'N': '#d0dbff', // Cool lavender-blue fur shadow (like stand1.png)
+      'P': '#ff8bb3', // Soft pink nose & inner ear
+      'Y': '#ffd166', // Warm cream-yellow fur
+      'O': '#f48c25', // Ginger / fox orange fur
+      'T': '#c45d12', // Orange fur shadow
+      'R': '#f1f5f9', // Off-white fur
+      'H': '#cbd5e1', // Light cool gray shadow
+      'B': '#7f4f24', // Warm bear brown
+      'L': '#582f0e', // Dark bear brown shadow
+      'A': '#ddb892', // Tan muzzle / belly
+      'G': '#4c956c', // Turtle shell green
+      'D': '#2c6e49', // Deep shell shadow
+      'F': '#a7c957', // Turtle head & legs green
+      'S': '#cbd5e1', // Metallic spike
+      'M': '#6d28d9', // Gunmetal purple
+      'E': '#dc2626', // Crimson
+      'C': '#0284c7', // Steel blue
+      'U': '#38bdf8', // Sky / water blue
+      'V': '#f97316'  // Lava orange
+    };
+
+    // High-charm 18x18 quarter-profile pixel sprites facing RIGHT (auto-flipped left when dir === -1)
+    const SPRITES = {
+      cat: [
+        '.......KK....KK...',
+        '......KPKK..KPKK..',
+        '......KPOKKKKOPK..',
+        '.....KOOOOOOOOOOK.',
+        '.....KOOOOOOOOOOK.',
+        '....KOOOOOKOOOKOWK',
+        '....KOOOOOKOOOKOPK',
+        '.KK.KOOOOOOOPOOOOK',
+        'KOOK.KOOOOOKPKOOK.',
+        '.KOOKKNOOOOOOOOOK.',
+        '..KOOONOOOOOOOOOK.',
+        '...KOOOOOOOOOOONK.',
+        '....KOOOKOOOKOONK.',
+        '....KWWWKWWWKWWK..',
+        '.....KKK.KKK.KK...'
+      ],
+      rabbit: [
+        '.......KK...KK....',
+        '......KWWK.KWWK...',
+        '......KPPK.KPPK...',
+        '......KPPK.KPPK...',
+        '.....KWWKKKKWWWK..',
+        '.....KWWWWWWWWWWH.',
+        '....KWWWWWKWWWKWWK',
+        '....KWWWWWKWWWKWWK',
+        '.KK.KWWWWWWPWWWWWK',
+        'KWWK.KWWWWKPKWWWK.',
+        'KWNKKNWWWWWWWWWWK.',
+        '.KKNWWWWWWWWWWWNK.',
+        '..KWWWWWWWWWWWWNK.',
+        '...KWWWKWWWKWWWK..',
+        '....KKK.KKK.KKK...'
+      ],
+      bear: [
+        '......KKK...KKK...',
+        '.....KAAAK.KAAAK..',
+        '.....KBBBKKKBBBK..',
+        '....KBBBBBBBBBBBK.',
+        '....KBBBBKBBBKBBBK',
+        '....KBBBBKBBBKBBBK',
+        '...KBBBBBBAAABBBBK',
+        '.KKKBBBBBKPKABBBK.',
+        'KBBKBBBBBBAAABBBK.',
+        '.KKLBBBBBBBBBBBBL.',
+        '..KBBBBBBBBBBBBBK.',
+        '...KBBBBBBBBBBBL..',
+        '....KBBBKBBBKBBK..',
+        '....KBBBKBBBKBBK..',
+        '.....KKK.KKK.KK...'
+      ],
+      fox: [
+        '.......KK....KK...',
+        '......KWKK..KWKK..',
+        '......KPOKKKKOPK..',
+        '.....KOOOOOOOOOOK.',
+        '....KOOOOOKOOOKOWK',
+        '....KOOOOOKOOOKOWK',
+        '.KKK.KWWWWWPWWWWWK',
+        'KWWOKKWWWWKPKWWWK.',
+        'KOOOKKNOOOOOOOOOK.',
+        '.KOOKNOOOOOOOOOOK.',
+        '..KOOOOOOOOOOOOTK.',
+        '...KOOOOOOOOOOOTK.',
+        '....KOOOKOOOKOTK..',
+        '....KLLLKLLLKLLK..',
+        '.....KKK.KKK.KK...'
+      ],
+      turtle: [
+        '....KKKKKKK.......',
+        '..KKDDDDDDDKK.....',
+        '.KDDGGGGGGGDDK....',
+        'KDDGDDDDDDDGDDK...',
+        'KDGGGGGGGGGGGDK...',
+        'KDGDDDDDDDDDGDKK..',
+        'KDGGGGGGGGGGGDFFK.',
+        'KKKKKKKKKKKKKKFKFK',
+        '.KAAAAAAAAAAAKFFPK',
+        '.KAAAAAAAAAAAKKFK.',
+        'KFFK..KFFK..KFFK..',
+        'KKKK..KKKK..KKKK..'
+      ],
+      shell: [
+        '....KKKKKKK.......',
+        '..KKDDDDDDDKK.....',
+        '.KDDGGGGGGGDDK....',
+        'KDDGDDDDDDDGDDK...',
+        'KDGGGGGGGGGGGDK...',
+        'KKKKKKKKKKKKKKK...',
+        '.KAAAAAAAAAAAK....',
+        '..KKKKKKKKKKK.....'
+      ],
+      bomb: [
+        '......KK......',
+        '.....KYYK.....',
+        '....KK........',
+        '...KKKKKK.....',
+        '..KKKKKKKK....',
+        '.KKKKWWKKKK...',
+        '.KKKKKKKKKK...',
+        '.KKKKKKKKKK...',
+        '..KKKKKKKK....',
+        '...KKKKKK.....'
+      ],
+      dash: [
+        '......KKKK....',
+        '.....KYYYK....',
+        '....KYYYK.....',
+        '...KYYYYKK....',
+        '..KYYYYYYYK...',
+        '.....KYYYK....',
+        '....KYYYK.....',
+        '...KYYYK......',
+        '..KKKK........'
+      ],
+      sword: [
+        '......KK......',
+        '.....KCCK.....',
+        '.....KCCK.....',
+        '.....KCCK.....',
+        '.....KCCK.....',
+        '...KKKKKKKK...',
+        '.....KYYK.....',
+        '.....KYYK.....',
+        '......KK......'
+      ],
+      machinegun: [
+        '..KKKKKKKKK...',
+        '.KMMMMMMMMMK..',
+        'KKKKKKKKKKKKKK',
+        'KBBBBKKKKKK...',
+        'KBBBK.........',
+        '.KKK..........'
+      ],
+      helmet: [
+        '......KK......',
+        '.....KSSK.....',
+        '..KK..KK..KK..',
+        '.KSSKKKKKKSSK.',
+        '.KKGGGGGGGGKK.',
+        'KGGGGGGGGGGGGK',
+        'KKKKKKKKKKKKKK'
+      ],
+      stage_meadow: [
+        'UUUUUUUUUUUU',
+        'UWWUUUUUWWUU',
+        'UUUUUUUUUUUU',
+        'UUUUUUUUUUUU',
+        'GGGGGGGGGGGG',
+        'DGDGDGDGDGDG',
+        'BBBBBBBBBBBB',
+        'BBBBBBBBBBBB'
+      ],
+      stage_islands: [
+        'UUUUUUUUUUUU',
+        'UWWUUUUUUUUU',
+        'UUUUUUUUUUUU',
+        'GGGGGGUUUUUU',
+        'BBBBBBUUUUUU',
+        'UUUUUUGGGGGG',
+        'UUUUUUBBBBBB',
+        'CCCCCCCCCCCC'
+      ],
+      stage_volcano: [
+        'TTTTTTTTTTTT',
+        'TTTTTKKTTTTT',
+        'TTTTKVVKTWTT',
+        'TTTKBBBBKTTT',
+        'TTKBBBBBBKTT',
+        'TKBBBBBBBBKT',
+        'VVVVVVVVVVVV',
+        'EEEEEEEEEEEE'
+      ],
+      stage_space: [
+        'KKKKKKKKKKKK',
+        'KWKKKKKKWKKK',
+        'KKKKMMMMKKKK',
+        'KKKMMMMMMKKK',
+        'KCCCCCCCCCCK',
+        'KKKMMMMMMKKK',
+        'KKKKMMMMKKKK',
+        'KKKKKWKKKKKK'
+      ]
+    };
+
+    function createPixelIconCanvas(spriteKey, pxSize = 3, flipX = false) {
+      const grid = SPRITES[spriteKey] || SPRITES.cat;
+      const h = grid.length;
+      const w = grid[0].length;
+      const c = document.createElement('canvas');
+      c.width = w * pxSize;
+      c.height = h * pxSize;
+      c.className = 'pixel-icon';
+      const ctx = c.getContext('2d');
+      drawPixelMatrix(ctx, grid, Math.floor(c.width / 2), Math.floor(c.height / 2), pxSize, flipX);
+      return c;
+    }
+
+    function renderStaticPixelIcons() {
+      document.querySelectorAll('[data-px-icon]').forEach(el => {
+        const key = el.getAttribute('data-px-icon');
+        el.innerHTML = '';
+        el.appendChild(createPixelIconCanvas(key, 3, false));
+      });
+    }
+
+    function drawPixelMatrix(ctx, grid, cx, cy, pxSize, flipX = false) {
+      if (!grid || !grid.length) return;
+      const h = grid.length;
+      const w = grid[0].length;
+      const startX = Math.round(cx - (w * pxSize) / 2);
+      const startY = Math.round(cy - (h * pxSize) / 2);
+
+      for (let r = 0; r < h; r++) {
+        const row = grid[r];
+        for (let c = 0; c < w; c++) {
+          const ch = row[c];
+          if (ch === '.') continue;
+          const color = PIXEL_PALETTE[ch];
+          if (!color) continue;
+          const drawCol = flipX ? (w - 1 - c) : c;
+          ctx.fillStyle = color;
+          ctx.fillRect(startX + drawCol * pxSize, startY + r * pxSize, pxSize, pxSize);
+        }
+      }
+    }
+
+    class EffectRing {
+      constructor(x, y, maxR, color) {
+        this.x = x;
+        this.y = y;
+        this.r = 12;
+        this.maxR = maxR;
+        this.color = color;
+        this.alpha = 1.0;
+      }
+      update() {
+        this.r += (this.maxR - this.r) * 0.22;
+        this.alpha -= 0.055;
+      }
+      draw(ctx) {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, this.alpha);
+        ctx.strokeStyle = this.color;
+        ctx.lineWidth = 4;
+        const size = Math.round(this.r * 2);
+        ctx.strokeRect(Math.round(this.x - this.r), Math.round(this.y - this.r), size, size);
+        ctx.restore();
+      }
+    }
+
+    class PopParticle {
+      constructor(x, y, vx, vy, color, size) {
+        this.x = x;
+        this.y = y;
+        this.vx = vx;
+        this.vy = vy;
+        this.color = color;
+        this.size = Math.max(4, Math.round(size * 1.6));
+        this.life = 28;
+      }
+      update() {
+        this.x += this.vx;
+        this.y += this.vy;
+        this.vy += 0.15;
+        this.life--;
+      }
+      draw(ctx) {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, this.life / 28);
+        ctx.fillStyle = this.color;
+        const px = Math.round(this.x / 2) * 2;
+        const py = Math.round(this.y / 2) * 2;
+        ctx.fillRect(px - this.size / 2, py - this.size / 2, this.size, this.size);
+        ctx.restore();
+      }
+    }
+
+    // =========================================================================
+    // 4. PLAYER / ANIMAL ENTITY
+    // =========================================================================
+    class AnimalPlayer {
+      constructor(index, animalKey, startX, dir, isAI = false, peerId = null) {
+        this.index = index; // 0..3
+        this.animalKey = animalKey;
+        this.spec = ANIMALS[animalKey] || ANIMALS.cat;
+        this.isAI = isAI;
+        this.peerId = peerId;
+
+        this.x = startX;
+        this.y = FLOOR_Y;
+        this.vy = 0;
+        this.dir = dir; // 1 = right, -1 = left
+        this.radius = this.spec.radius || 28;
+        this.stompW = this.spec.stompW || 34;
+
+        this.lives = 10; // Stock / Remaining Lives (10 -> 0)
+        this.alive = true;
+        this.isGrounded = true;
+        this.canAirTurn = true; // Resets upon landing
+        this.didAirTurn = false;
+        this.downTimer = 0;     // Knocked down & falls straight down
+        this.invulnTimer = 0;   // Invulnerability including knockdown + recovery period
+        this.bounceCooldown = 0;
+        this.animTick = Math.random() * 50;
+
+        // Character Special Skill States
+        this.specialCooldown = 0; // frames (60fps)
+        this.diveTimer = 0;       // Cat: forward dive (no attack hitbox)
+        this.highJumpActive = false; // Rabbit: high jump un-cuttable by short-hop
+        this.stunTimer = 0;       // Bear roar target stun (60 frames = 1s)
+        this.shellTimer = 0;      // Turtle: 3s (180 frames) invulnerable shell
+
+        // Active Item Buffs
+        this.dashTimer = 0;       // Speed boost + front hitbox
+        this.swordTimer = 0;      // Narrow & long downward slash hitbox
+        this.machinegunTimer = 0; // Rapid-fire front bullets
+        this.machinegunCooldown = 0;
+        this.helmetTimer = 0;     // Spiky helmet (blocks stomps & damages stomper)
+        this.aiCooldown = 26;
+      }
+
+      pressAction() {
+        // Cannot act while knocked down, stunned, or inside Turtle Shell
+        if (!this.alive || this.downTimer > 0 || this.stunTimer > 0 || this.shellTimer > 0) return;
+        if (this.isGrounded) {
+          // Jump from ground or platform
+          this.vy = this.spec.jumpVy;
+          this.isGrounded = false;
+          this.canAirTurn = true;
+          this.didAirTurn = false;
+          this.highJumpActive = false;
+          sfx.jump();
+        } else if (this.canAirTurn && this.vy < 7.8) {
+          // Extended air-turn window: ascending + deeper descent (disabled after head-on collision)
+          this.dir *= -1;
+          this.canAirTurn = false;
+          this.didAirTurn = true;
+          sfx.airTurn();
+        }
+      }
+
+      releaseAction() {
+        // Short-hop (小ジャンプ): cut upward velocity if released early (not during Rabbit High Jump)
+        if (!this.alive || this.downTimer > 0 || this.stunTimer > 0 || this.shellTimer > 0) return;
+        if (!this.isGrounded && !this.highJumpActive && this.vy < -5.5) {
+          this.vy *= 0.54;
+        }
+      }
+
+      useSpecial(game) {
+        if (!this.alive || this.downTimer > 0 || this.stunTimer > 0 || this.shellTimer > 0) return;
+        if (this.specialCooldown > 0) return;
+
+        const k = this.animalKey;
+        const cdFrames = Math.round((this.spec.skillCd || 8) * 60);
+
+        if (k === 'cat') {
+          // Cat "Dive": fast forward dash (no attack hitbox)
+          this.diveTimer = 18;
+          this.vy = Math.min(this.vy, 1.5);
+          this.specialCooldown = cdFrames;
+          game.spawnBurst(this.x, this.y - this.radius, '#ffe082', 8, 0.8);
+          sfx.skillDive();
+        } else if (k === 'rabbit') {
+          // Rabbit "High Jump": extra-high jump
+          this.vy = -19.2;
+          this.isGrounded = false;
+          this.canAirTurn = true;
+          this.didAirTurn = false;
+          this.highJumpActive = true;
+          this.specialCooldown = cdFrames;
+          game.spawnBurst(this.x, this.y, '#f8bbd0', 10, 0.9);
+          sfx.skillHighJump();
+        } else if (k === 'bear') {
+          // Bear "Roar": stuns enemies in front for 1s (60 frames)
+          this.specialCooldown = cdFrames;
+          game.effects.push(new EffectRing(this.x + this.dir * 45, this.y - this.radius, 145, '#ffca28'));
+          sfx.skillRoar();
+          for (const p of game.players) {
+            if (p === this || !p.alive || p.shellTimer > 0 || p.downTimer > 0) continue;
+            const dx = p.x - this.x;
+            const dy = Math.abs(p.y - this.y);
+            const inFront = (this.dir === 1 && dx > -10 && dx < 230) || (this.dir === -1 && dx < 10 && dx > -230);
+            if (inFront && dy < 110) {
+              p.stunTimer = 60;
+              game.spawnBurst(p.x, p.y - p.radius, '#ffee58', 10, 0.9);
+            }
+          }
+        } else if (k === 'fox') {
+          // Fox "Substitute": swaps position with nearest close enemy (15s CD, or 10s if none nearby)
+          let closest = null;
+          let minDist = 270;
+          for (const p of game.players) {
+            if (p === this || !p.alive || p.downTimer > 0) continue;
+            const d = Math.hypot(p.x - this.x, p.y - this.y);
+            if (d < minDist) {
+              minDist = d;
+              closest = p;
+            }
+          }
+          if (closest) {
+            const tx = this.x;
+            const ty = this.y;
+            this.x = closest.x;
+            this.y = closest.y;
+            closest.x = tx;
+            closest.y = ty;
+            this.vy = -3.0;
+            this.specialCooldown = 15 * 60;
+            game.spawnBurst(this.x, this.y - this.radius, '#ffb74d', 12, 1.0);
+            game.spawnBurst(closest.x, closest.y - closest.radius, '#ffffff', 12, 1.0);
+            sfx.skillSwap();
+          } else {
+            this.specialCooldown = 10 * 60;
+            game.spawnBurst(this.x, this.y - this.radius, '#cfd8dc', 6, 0.7);
+            sfx.bounce();
+          }
+        } else if (k === 'turtle') {
+          // Giant Turtle "Shell": 3s (180 frames) invulnerable & immobile, +1s invuln on exit
+          this.shellTimer = 180;
+          this.invulnTimer = 240;
+          this.specialCooldown = cdFrames;
+          game.spawnBurst(this.x, this.y - this.radius, '#a5d6a7', 12, 1.0);
+          sfx.skillShell();
+        }
+      }
+
+      takeDamage(amount, knockDir, game) {
+        if (!this.alive || this.invulnTimer > 0 || this.downTimer > 0 || this.shellTimer > 0) return;
+        this.lives = Math.max(0, this.lives - amount);
+        this.downTimer = 50;      // Knocked down and falls straight down
+        this.invulnTimer = 145;   // Invulnerable during knockdown + recovery
+        this.vy = 2.0;            // Drops straight down immediately
+        this.isGrounded = false;
+        this.diveTimer = 0;
+        this.stunTimer = 0;
+
+        sfx.stomp();
+        game.effects.push(new EffectRing(this.x, this.y - this.radius, 86, '#ff5252'));
+        game.spawnBurst(this.x, this.y - this.radius, '#ff7043', 18, 1.25);
+
+        if (this.lives <= 0) {
+          this.alive = false;
+          game.spawnBurst(this.x, this.y - this.radius, '#b0bec5', 22, 1.3);
+        }
+      }
+
+      update(game) {
+        if (!this.alive) return;
+        this.animTick++;
+
+        if (this.downTimer > 0) this.downTimer--;
+        if (this.invulnTimer > 0) this.invulnTimer--;
+        if (this.bounceCooldown > 0) this.bounceCooldown--;
+        if (this.specialCooldown > 0) this.specialCooldown--;
+        if (this.diveTimer > 0) this.diveTimer--;
+        if (this.stunTimer > 0) this.stunTimer--;
+        if (this.shellTimer > 0) this.shellTimer--;
+        if (this.dashTimer > 0) this.dashTimer--;
+        if (this.swordTimer > 0) this.swordTimer--;
+        if (this.machinegunTimer > 0) this.machinegunTimer--;
+        if (this.machinegunCooldown > 0) this.machinegunCooldown--;
+        if (this.helmetTimer > 0) this.helmetTimer--;
+
+        const canAct = this.downTimer === 0 && this.stunTimer === 0 && this.shellTimer === 0;
+
+        // Machinegun rapid-fire bullets (slower fire rate for fairer dodging)
+        if (this.machinegunTimer > 0 && canAct && this.machinegunCooldown <= 0) {
+          this.machinegunCooldown = 19;
+          const bulletSpd = 5.4;
+          const spreadVy = (Math.random() - 0.5) * 1.1;
+          game.shockBullets.push({
+            x: this.x + this.dir * (this.radius + 10),
+            y: this.y - this.radius * 0.85 + (Math.random() - 0.5) * 10,
+            vx: this.dir * bulletSpd,
+            vy: spreadVy,
+            ownerIndex: this.index,
+            life: 130,
+            isMg: true
+          });
+          sfx.shoot();
+        }
+
+        // AI decision making (only when able to act)
+        if (this.isAI && canAct) {
+          this.updateAI(game);
+        }
+
+        // Automatic horizontal movement (stops when knocked down, stunned, or in Turtle Shell)
+        if (canAct) {
+          const speedMult = this.diveTimer > 0 ? 2.45 : (this.dashTimer > 0 ? 1.75 : 1.0);
+          this.x += this.dir * this.spec.speed * speedMult;
+        }
+
+        // Screen wrap-around (no walls! emerge from the opposite side)
+        if (this.x < 0) this.x += WORLD_W;
+        if (this.x >= WORLD_W) this.x -= WORLD_W;
+
+        // Vertical physics
+        const prevY = this.y;
+        this.y += this.vy;
+        this.vy += GRAVITY;
+
+        this.isGrounded = false;
+
+        // One-way platform landing (only when falling downward)
+        const stagePlats = (STAGES[game.currentStage] || STAGES.meadow).platforms;
+        if (this.vy >= 0) {
+          for (const plat of stagePlats) {
+            if (
+              prevY <= plat.y + 8 &&
+              this.y >= plat.y &&
+              this.x >= plat.x - 14 &&
+              this.x <= plat.x + plat.w + 14
+            ) {
+              this.y = plat.y;
+              this.vy = 0;
+              this.isGrounded = true;
+              this.canAirTurn = true;
+              this.didAirTurn = false;
+              this.highJumpActive = false;
+              break;
+            }
+          }
+        }
+
+        // Main arena floor landing
+        if (this.y >= FLOOR_Y) {
+          this.y = FLOOR_Y;
+          this.vy = 0;
+          this.isGrounded = true;
+          this.canAirTurn = true;
+          this.didAirTurn = false;
+          this.highJumpActive = false;
+        }
+      }
+
+      updateAI(game) {
+        if (this.aiCooldown > 0) {
+          this.aiCooldown--;
+          return;
+        }
+
+        // Find nearest rival or active item
+        let target = null;
+        let bestDist = 9999;
+
+        if (game.activeItem) {
+          const d = Math.hypot(game.activeItem.x - this.x, game.activeItem.y - this.y);
+          if (d < 340) {
+            target = game.activeItem;
+            bestDist = d;
+          }
+        }
+
+        if (!target) {
+          for (const p of game.players) {
+            if (p === this || !p.alive) continue;
+            const d = Math.hypot(p.x - this.x, p.y - this.y);
+            if (d < bestDist) {
+              bestDist = d;
+              target = p;
+            }
+          }
+        }
+
+        if (!target) return;
+
+        const dx = target.x - this.x;
+        const desiredDir = dx >= 0 ? 1 : -1;
+
+        // AI occasionally uses character special skill
+        if (this.specialCooldown === 0 && Math.random() < 0.03) {
+          if (this.animalKey === 'bear' && this.dir === desiredDir && bestDist < 220) {
+            this.useSpecial(game);
+            this.aiCooldown = 30;
+            return;
+          } else if (this.animalKey === 'fox' && bestDist < 250) {
+            this.useSpecial(game);
+            this.aiCooldown = 30;
+            return;
+          } else if (this.animalKey === 'turtle' && bestDist < 130) {
+            this.useSpecial(game);
+            this.aiCooldown = 30;
+            return;
+          } else if (this.animalKey === 'cat' || this.animalKey === 'rabbit') {
+            this.useSpecial(game);
+            this.aiCooldown = 30;
+            return;
+          }
+        }
+
+        if (this.isGrounded) {
+          // Jump to climb platforms, chase higher targets, or leap over oncoming rivals
+          if (target.y < this.y - 45 && Math.abs(dx) < 220 && Math.random() < 0.08) {
+            this.pressAction();
+            this.aiCooldown = 28;
+          } else if (Math.abs(dx) < 120 && Math.random() < 0.05) {
+            this.pressAction();
+            this.aiCooldown = 32;
+          }
+        } else if (this.canAirTurn && this.vy < 7.8) {
+          // Turn in mid-air toward target if moving away
+          if (this.dir !== desiredDir && Math.abs(dx) > 35 && Math.random() < 0.16) {
+            this.pressAction();
+            this.aiCooldown = 22;
+          }
+        }
+      }
+
+      draw(ctx) {
+        if (!this.alive) return;
+
+        // Draw wrapped ghost copy near edges so screen-wrapping looks seamless
+        this.drawSingle(ctx, this.x, this.y);
+        if (this.x < 70) this.drawSingle(ctx, this.x + WORLD_W, this.y);
+        if (this.x > WORLD_W - 70) this.drawSingle(ctx, this.x - WORLD_W, this.y);
+      }
+
+      drawSingle(ctx, cx, cy) {
+        ctx.save();
+
+        // Blink during invulnerability (solid while inside Turtle Shell)
+        if (this.invulnTimer > 0 && this.shellTimer === 0 && Math.floor(this.invulnTimer / 4) % 2 === 0) {
+          ctx.globalAlpha = 0.45;
+        }
+
+        const isDown = this.downTimer > 0;
+        const isShell = this.shellTimer > 0;
+        const r = this.radius;
+
+        // Pixel Ground shadow
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.22)';
+        const shW = isDown ? (r * 2 + 8) : (r * 2 - 4);
+        ctx.fillRect(Math.round(cx - shW / 2), Math.round(cy - 2), Math.round(shW), 6);
+
+        const bob = (this.isGrounded && !isDown && !isShell) ? (Math.floor(this.animTick * 0.22) % 2) * 4 : 0;
+        const bodyY = isDown ? (cy - r * 0.55) : (cy - r - bob);
+
+        // Cat Dive pixel wind trail
+        if (this.diveTimer > 0 && !isDown) {
+          ctx.fillStyle = '#ffe082';
+          ctx.fillRect(Math.round(cx - this.dir * 46), Math.round(bodyY - 12), 28, 4);
+          ctx.fillRect(Math.round(cx - this.dir * 54), Math.round(bodyY + 8), 34, 4);
+        }
+
+        // Dash Pixel Aura
+        if (this.dashTimer > 0 && !isDown) {
+          ctx.fillStyle = 'rgba(255, 202, 40, 0.55)';
+          const ax = Math.round(cx + this.dir * (r * 0.8) - r * 0.8);
+          const ay = Math.round(bodyY - r * 0.8);
+          ctx.fillRect(ax, ay, Math.round(r * 1.6), Math.round(r * 1.6));
+          ctx.strokeStyle = '#ff8f00';
+          ctx.lineWidth = 4;
+          ctx.strokeRect(ax, ay, Math.round(r * 1.6), Math.round(r * 1.6));
+        }
+
+        // Narrow & Long Pixel Sword Downward Blade
+        if (this.swordTimer > 0 && !isDown) {
+          ctx.fillStyle = '#29b6f6';
+          ctx.fillRect(Math.round(cx - 8), Math.round(cy - 4), 16, 76);
+          ctx.fillRect(Math.round(cx - 4), Math.round(cy + 72), 8, 16);
+          ctx.fillStyle = '#e1f5fe';
+          ctx.fillRect(Math.round(cx - 2), Math.round(cy - 2), 4, 82);
+        }
+
+        // Pixel Art Character Rendering
+        ctx.save();
+        ctx.translate(Math.round(cx), Math.round(bodyY));
+        const pxScale = this.animalKey === 'turtle' ? 5 : 4;
+        if (isShell) {
+          drawPixelMatrix(ctx, SPRITES.shell, 0, 6, pxScale, false);
+        } else {
+          if (isDown) {
+            ctx.rotate(this.dir * Math.PI * 0.5);
+          }
+          const sprite = SPRITES[this.animalKey] || SPRITES.cat;
+          drawPixelMatrix(ctx, sprite, 0, -2, pxScale, this.dir === -1);
+        }
+
+        // Pixel Spiky Helmet on top of head
+        if (this.helmetTimer > 0) {
+          drawPixelMatrix(ctx, SPRITES.helmet, 0, -r - 6, 4, false);
+        }
+
+        // Pixel Machinegun Barrel in front
+        if (this.machinegunTimer > 0 && !isDown) {
+          ctx.fillStyle = '#263238';
+          const gx = this.dir === 1 ? r * 0.5 : -r * 0.5 - 22;
+          ctx.fillRect(Math.round(gx), 2, 22, 10);
+          ctx.fillStyle = '#ab47bc';
+          ctx.fillRect(Math.round(gx + (this.dir === 1 ? 4 : 10)), 4, 8, 6);
+        }
+
+        ctx.restore();
+
+        // Pixel Dizzy stars while knocked down
+        if (isDown) {
+          const spin = (Math.floor(this.animTick * 0.2) % 2 === 0) ? -10 : 10;
+          ctx.fillStyle = '#ffeb3b';
+          ctx.fillRect(Math.round(cx + spin - 4), Math.round(bodyY - r - 12), 8, 8);
+          ctx.fillRect(Math.round(cx - spin - 3), Math.round(bodyY - r - 18), 6, 6);
+        }
+
+        // Pixel Electric stun sparks when hit by Bear's Roar
+        if (this.stunTimer > 0 && !isDown) {
+          const jitter = (Math.floor(this.animTick * 0.5) % 2 === 0) ? -8 : 8;
+          ctx.fillStyle = '#ffeb3b';
+          ctx.fillRect(Math.round(cx + jitter - 4), Math.round(bodyY - r - 14), 8, 12);
+        }
+
+        // Pixel Direction Arrow Indicator
+        if (!isDown && !isShell) {
+          ctx.fillStyle = this.spec.color;
+          const tipX = Math.round(cx + this.dir * (r + 12));
+          const by = Math.round(bodyY);
+          ctx.fillRect(tipX - 2, by - 2, 4, 4);
+          ctx.fillRect(tipX - this.dir * 6 - 2, by - 6, 4, 12);
+        }
+
+        // Pixel Air-turn Wing Indicator if still available
+        if (!this.isGrounded && this.canAirTurn && this.vy < 7.8 && !isDown) {
+          const wx = Math.round(cx - this.dir * (r + 4));
+          const wy = Math.round(bodyY - r * 0.6);
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(wx - 4, wy - 4, 8, 8);
+          ctx.fillStyle = '#4dd0e1';
+          ctx.fillRect(wx - 2, wy - 2, 4, 4);
+        }
+
+        // Player Label & Large Numeric HP above head
+        const tagY = bodyY - r - 18;
+        ctx.fillStyle = this.isSpaceStage ? '#ffffff' : '#263238';
+        ctx.font = 'bold 13px monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText(`${this.index + 1}P`, cx - 16, tagY);
+
+        ctx.fillStyle = this.lives <= 3 ? '#ff5252' : '#ff7043';
+        ctx.font = 'bold 17px monospace';
+        ctx.fillText(`♥${this.lives}`, cx + 12, tagY + 1);
+
+        ctx.restore();
+      }
+    }
+
+    // =========================================================================
+    // 5. MAIN ARENA GAME CONTROLLER & P2P MULTIPLAYER
+    // =========================================================================
+    class AnimalArenaGame {
+      constructor() {
+        this.canvas = document.getElementById('gameCanvas');
+        this.ctx = this.canvas.getContext('2d');
+        this.canvas.width = WORLD_W;
+        this.canvas.height = WORLD_H;
+
+        this.mode = 'cpu'; // 'cpu' | 'online'
+        this.selectedAnimal = 'cat';
+        this.selectedStage = 'meadow';
+        this.currentStage = 'meadow';
+        this.cpuCount = 3;
+
+        this.running = false;
+        this.players = [];
+        this.activeItem = null;
+        this.droppedBombs = [];
+        this.shockBullets = [];
+        this.fireballs = [];
+        this.fireballSpawnTimer = 210;
+        this.itemSpawnTimer = 300; // First item appears after 5s, then every ~10s (600 frames)
+        this.effects = [];
+        this.particles = [];
+        this.banner = '';
+        this.bannerTimer = 0;
+
+        // Multiplayer (PeerJS Host/Guest mesh for 2-4 players)
+        this.peer = null;
+        this.myPeerId = null;
+        this.isHost = true;
+        this.hostConn = null;
+        this.guestConns = []; // Host stores connections to guests
+        this.lobbyMembers = []; // [{ peerId, animal, isHost }]
+        this.localPlayerIndex = 0;
+
+        this.bindUI();
+        renderStaticPixelIcons();
+        this.initPeer();
+        this.loop = this.loop.bind(this);
+        requestAnimationFrame(this.loop);
+      }
+
+      // -----------------------------------------------------------------------
+      // Serverless PeerJS Multiplayer (2 to 4 Players)
+      // -----------------------------------------------------------------------
+      initPeer() {
+        const hostMsg = document.getElementById('host-msg');
+        const roomInput = document.getElementById('my-room-id');
+
+        if (typeof Peer === 'undefined') {
+          hostMsg.textContent = 'オフライン環境です';
+          return;
+        }
+
+        const isSandboxed = window.location.protocol === 'about:' ||
+                            window.location.protocol === 'blob:' ||
+                            window.location.hostname === '';
+        if (isSandboxed) {
+          roomInput.value = 'GITHUB-ONLY';
+          hostMsg.textContent = '※GitHub Pagesで公開すると2〜4人通信が自動で有効になります';
+          return;
+        }
+
+        try {
+          const code = 'ANIMAL-' + Math.random().toString(36).substring(2, 6).toUpperCase();
+          this.peer = new Peer(code);
+
+          this.peer.on('open', (id) => {
+            this.myPeerId = id;
+            roomInput.value = id;
+            this.lobbyMembers = [{ peerId: id, animal: this.selectedAnimal, isHost: true }];
+            this.renderLobbyList();
+          });
+
+          this.peer.on('connection', (conn) => {
+            if (!this.isHost) {
+              conn.close();
+              return;
+            }
+            if (this.lobbyMembers.length >= 4) {
+              conn.on('open', () => {
+                conn.send({ type: 'FULL' });
+                setTimeout(() => conn.close(), 200);
+              });
+              return;
+            }
+
+            this.guestConns.push(conn);
+            conn.on('data', (data) => this.handleHostData(conn, data));
+            conn.on('close', () => {
+              this.guestConns = this.guestConns.filter(c => c !== conn);
+              this.lobbyMembers = this.lobbyMembers.filter(m => m.peerId !== conn.peer);
+              this.broadcastLobby();
+              this.renderLobbyList();
+            });
+          });
+
+          this.peer.on('error', () => {
+            hostMsg.textContent = '接続待機中 (IDを共有してください)';
+          });
+        } catch (e) {
+          hostMsg.textContent = 'オフラインモードで動作中';
+        }
+      }
+
+      joinRoom(roomId) {
+        if (!this.peer) {
+          showToast('GitHub Pagesに公開するとオンライン対戦が使えます！');
+          return;
+        }
+        const target = roomId.trim().toUpperCase();
+        if (!target) {
+          showToast('ルームIDを入力してください');
+          return;
+        }
+        document.getElementById('guest-msg').textContent = '接続中...';
+        this.isHost = false;
+
+        try {
+          this.hostConn = this.peer.connect(target, { reliable: true });
+          this.hostConn.on('open', () => {
+            document.getElementById('guest-msg').textContent = '参加完了！ホストの開始を待っています';
+            document.getElementById('guest-msg').style.color = '#00897b';
+            showToast('ルームに参加しました！');
+            this.hostConn.send({ type: 'JOIN', peerId: this.myPeerId, animal: this.selectedAnimal });
+          });
+
+          this.hostConn.on('data', (data) => this.handleGuestData(data));
+          this.hostConn.on('close', () => {
+            showToast('ホストとの接続が切れました');
+            this.isHost = true;
+            document.getElementById('guest-msg').textContent = '切断されました';
+          });
+        } catch (e) {
+          document.getElementById('guest-msg').textContent = '接続に失敗しました';
+        }
+      }
+
+      handleHostData(conn, data) {
+        if (!data || !data.type) return;
+        if (data.type === 'JOIN') {
+          const existing = this.lobbyMembers.find(m => m.peerId === conn.peer);
+          if (existing) {
+            existing.animal = data.animal;
+          } else {
+            this.lobbyMembers.push({ peerId: conn.peer, animal: data.animal, isHost: false });
+            showToast(`${ANIMALS[data.animal]?.name || 'プレイヤー'}が参加しました！(${this.lobbyMembers.length}/4人)`);
+          }
+          this.broadcastLobby();
+          this.renderLobbyList();
+        } else if (data.type === 'JUMP') {
+          const p = this.players.find(pl => pl.peerId === conn.peer);
+          if (p) p.pressAction();
+        } else if (data.type === 'RELEASE') {
+          const p = this.players.find(pl => pl.peerId === conn.peer);
+          if (p) p.releaseAction();
+        } else if (data.type === 'SPECIAL') {
+          const p = this.players.find(pl => pl.peerId === conn.peer);
+          if (p) p.useSpecial(this);
+        }
+      }
+
+      handleGuestData(data) {
+        if (!data || !data.type) return;
+        if (data.type === 'FULL') {
+          showToast('このルームは満員（4人）です');
+          this.isHost = true;
+        } else if (data.type === 'LOBBY') {
+          this.lobbyMembers = data.members;
+          if (data.stage) {
+            this.selectedStage = data.stage;
+            this.updateStageSelectionUI();
+          }
+          this.renderLobbyList();
+        } else if (data.type === 'START') {
+          this.startMatchFromConfig(data.configs, data.stage);
+        } else if (data.type === 'STATE') {
+          this.applySyncedState(data.state);
+        }
+      }
+
+      broadcastLobby() {
+        const msg = { type: 'LOBBY', members: this.lobbyMembers, stage: this.selectedStage };
+        this.guestConns.forEach(c => { if (c.open) c.send(msg); });
+      }
+
+      updateStageSelectionUI() {
+        document.querySelectorAll('.stage-card').forEach(c => {
+          c.classList.toggle('selected', c.dataset.stage === this.selectedStage);
+        });
+      }
+
+      renderLobbyList() {
+        const box = document.getElementById('lobby-players');
+        box.innerHTML = '';
+        this.lobbyMembers.forEach((m, idx) => {
+          const spec = ANIMALS[m.animal] || ANIMALS.cat;
+          const badge = document.createElement('div');
+          badge.className = 'player-badge';
+          badge.style.display = 'inline-flex';
+          badge.style.alignItems = 'center';
+          badge.style.gap = '6px';
+          badge.appendChild(createPixelIconCanvas(m.animal, 2, false));
+          const lbl = document.createElement('span');
+          lbl.textContent = `${idx + 1}P: ${spec.name} ${m.peerId === this.myPeerId ? '(あなた)' : ''}`;
+          badge.appendChild(lbl);
+          box.appendChild(badge);
+        });
+      }
+
+      // -----------------------------------------------------------------------
+      // UI Event Bindings
+      // -----------------------------------------------------------------------
+      bindUI() {
+        // Mode buttons
+        document.querySelectorAll('.mode-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            document.querySelectorAll('.mode-btn').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+            this.mode = btn.dataset.mode;
+            document.getElementById('panel-cpu').classList.toggle('hidden', this.mode !== 'cpu');
+            document.getElementById('panel-online').classList.toggle('hidden', this.mode !== 'online');
+          });
+        });
+
+        // Animal selection
+        document.querySelectorAll('.animal-card').forEach(card => {
+          card.addEventListener('click', () => {
+            document.querySelectorAll('.animal-card').forEach(c => c.classList.remove('selected'));
+            card.classList.add('selected');
+            this.selectedAnimal = card.dataset.animal;
+
+            if (this.isHost && this.lobbyMembers.length > 0) {
+              this.lobbyMembers[0].animal = this.selectedAnimal;
+              this.broadcastLobby();
+              this.renderLobbyList();
+            } else if (!this.isHost && this.hostConn && this.hostConn.open) {
+              this.hostConn.send({ type: 'JOIN', peerId: this.myPeerId, animal: this.selectedAnimal });
+            }
+          });
+        });
+
+        // Stage selection (Host chooses in Online mode)
+        document.querySelectorAll('.stage-card').forEach(card => {
+          card.addEventListener('click', () => {
+            if (this.mode === 'online' && !this.isHost) {
+              showToast('オンライン時はホストがステージをえらびます');
+              return;
+            }
+            this.selectedStage = card.dataset.stage;
+            this.updateStageSelectionUI();
+            if (this.mode === 'online' && this.isHost) {
+              this.broadcastLobby();
+            }
+          });
+        });
+
+        // CPU Player Count
+        document.querySelectorAll('.count-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            document.querySelectorAll('.count-btn').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+            this.cpuCount = parseInt(btn.dataset.count, 10);
+          });
+        });
+
+        // Copy Room ID
+        document.getElementById('btn-copy-id').addEventListener('click', () => {
+          const inp = document.getElementById('my-room-id');
+          inp.select();
+          document.execCommand('copy');
+          showToast('ルームIDをコピーしました: ' + inp.value);
+        });
+
+        // Join Room
+        document.getElementById('btn-join-room').addEventListener('click', () => {
+          this.joinRoom(document.getElementById('join-room-id').value);
+        });
+
+        // Start Match
+        document.getElementById('btn-start').addEventListener('click', () => {
+          sfx.init();
+          if (this.mode === 'online') {
+            if (!this.isHost) {
+              showToast('ホストが「バトルスタート！」を押すのを待っています');
+              return;
+            }
+            if (this.lobbyMembers.length < 2) {
+              showToast('オンライン対戦には2〜4人の参加が必要です');
+              return;
+            }
+            const configs = this.buildOnlineConfigs();
+            const stage = this.selectedStage;
+            this.guestConns.forEach(c => { if (c.open) c.send({ type: 'START', configs, stage }); });
+            this.startMatchFromConfig(configs, stage);
+          } else {
+            const configs = this.buildCPUConfigs();
+            this.startMatchFromConfig(configs, this.selectedStage);
+          }
+        });
+
+        // Rematch & Lobby Return
+        document.getElementById('btn-again').addEventListener('click', () => {
+          document.getElementById('result-overlay').classList.add('hidden');
+          if (this.mode === 'online') {
+            if (!this.isHost) {
+              showToast('ホストの再戦開始を待っています');
+              return;
+            }
+            const configs = this.buildOnlineConfigs();
+            const stage = this.selectedStage;
+            this.guestConns.forEach(c => { if (c.open) c.send({ type: 'START', configs, stage }); });
+            this.startMatchFromConfig(configs, stage);
+          } else {
+            this.startMatchFromConfig(this.buildCPUConfigs(), this.selectedStage);
+          }
+        });
+
+        const returnToLobby = () => {
+          this.running = false;
+          document.getElementById('result-overlay').classList.add('hidden');
+          document.getElementById('lobby-overlay').classList.remove('hidden');
+          document.getElementById('btn-leave').classList.add('hidden');
+          document.getElementById('jump-footer').classList.remove('active');
+        };
+
+        document.getElementById('btn-to-lobby').addEventListener('click', returnToLobby);
+        document.getElementById('btn-leave').addEventListener('click', returnToLobby);
+
+        // Rules Modal & Sound Toggle
+        document.getElementById('btn-rules').addEventListener('click', () => {
+          document.getElementById('rules-overlay').classList.remove('hidden');
+        });
+        document.getElementById('btn-close-rules').addEventListener('click', () => {
+          document.getElementById('rules-overlay').classList.add('hidden');
+        });
+        document.getElementById('btn-sound').addEventListener('click', (e) => {
+          sfx.muted = !sfx.muted;
+          e.target.textContent = sfx.muted ? '音: OFF' : '音: ON';
+        });
+
+        // Single Action Input (Big Touch Button + Keyboard Space/Up with Short-Hop Support)
+        const triggerJumpInput = () => {
+          if (!this.running) return;
+          sfx.init();
+          if (this.mode === 'online' && !this.isHost) {
+            if (this.hostConn && this.hostConn.open) {
+              this.hostConn.send({ type: 'JUMP' });
+            }
+            const me = this.players[this.localPlayerIndex];
+            if (me) me.pressAction();
+          } else {
+            const me = this.players[this.localPlayerIndex];
+            if (me) me.pressAction();
+          }
+        };
+
+        const triggerReleaseInput = () => {
+          if (!this.running) return;
+          if (this.mode === 'online' && !this.isHost) {
+            if (this.hostConn && this.hostConn.open) {
+              this.hostConn.send({ type: 'RELEASE' });
+            }
+            const me = this.players[this.localPlayerIndex];
+            if (me) me.releaseAction();
+          } else {
+            const me = this.players[this.localPlayerIndex];
+            if (me) me.releaseAction();
+          }
+        };
+
+        const triggerSpecialInput = () => {
+          if (!this.running) return;
+          sfx.init();
+          if (this.mode === 'online' && !this.isHost) {
+            if (this.hostConn && this.hostConn.open) {
+              this.hostConn.send({ type: 'SPECIAL' });
+            }
+          } else {
+            const me = this.players[this.localPlayerIndex];
+            if (me) me.useSpecial(this);
+          }
+        };
+
+        const jumpBtn = document.getElementById('big-jump-btn');
+        jumpBtn.addEventListener('touchstart', (e) => {
+          e.preventDefault();
+          jumpBtn.classList.add('pressed');
+          triggerJumpInput();
+        }, { passive: false });
+        jumpBtn.addEventListener('touchend', (e) => {
+          e.preventDefault();
+          if (jumpBtn.classList.contains('pressed')) {
+            jumpBtn.classList.remove('pressed');
+            triggerReleaseInput();
+          }
+        }, { passive: false });
+        jumpBtn.addEventListener('mousedown', () => {
+          jumpBtn.classList.add('pressed');
+          triggerJumpInput();
+        });
+        jumpBtn.addEventListener('mouseup', () => {
+          if (jumpBtn.classList.contains('pressed')) {
+            jumpBtn.classList.remove('pressed');
+            triggerReleaseInput();
+          }
+        });
+        jumpBtn.addEventListener('mouseleave', () => {
+          if (jumpBtn.classList.contains('pressed')) {
+            jumpBtn.classList.remove('pressed');
+            triggerReleaseInput();
+          }
+        });
+
+        const specialBtn = document.getElementById('special-btn');
+        specialBtn.addEventListener('touchstart', (e) => {
+          e.preventDefault();
+          specialBtn.classList.add('pressed');
+          triggerSpecialInput();
+        }, { passive: false });
+        specialBtn.addEventListener('touchend', (e) => {
+          e.preventDefault();
+          specialBtn.classList.remove('pressed');
+        }, { passive: false });
+        specialBtn.addEventListener('mousedown', () => {
+          specialBtn.classList.add('pressed');
+          triggerSpecialInput();
+        });
+        specialBtn.addEventListener('mouseup', () => {
+          specialBtn.classList.remove('pressed');
+        });
+        specialBtn.addEventListener('mouseleave', () => {
+          specialBtn.classList.remove('pressed');
+        });
+
+        window.addEventListener('keydown', (e) => {
+          if (e.repeat) return;
+          if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') {
+            e.preventDefault();
+            triggerJumpInput();
+          } else if (e.code === 'ShiftLeft' || e.code === 'ShiftRight' || e.code === 'KeyX' || e.code === 'KeyE') {
+            e.preventDefault();
+            triggerSpecialInput();
+          }
+        });
+        window.addEventListener('keyup', (e) => {
+          if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') {
+            e.preventDefault();
+            triggerReleaseInput();
+          }
+        });
+      }
+
+      buildCPUConfigs() {
+        const allKeys = Object.keys(ANIMALS);
+        const others = allKeys.filter(k => k !== this.selectedAnimal);
+        const spawns = [180, 820, 380, 620];
+        const dirs = [1, -1, 1, -1];
+
+        const configs = [
+          { animal: this.selectedAnimal, x: spawns[0], dir: dirs[0], isAI: false, peerId: 'LOCAL' }
+        ];
+        for (let i = 1; i < this.cpuCount; i++) {
+          const pick = others[(i - 1) % others.length];
+          configs.push({ animal: pick, x: spawns[i], dir: dirs[i], isAI: true, peerId: null });
+        }
+        return configs;
+      }
+
+      buildOnlineConfigs() {
+        const spawns = [180, 820, 380, 620];
+        const dirs = [1, -1, 1, -1];
+        return this.lobbyMembers.map((m, idx) => ({
+          animal: m.animal,
+          x: spawns[idx],
+          dir: dirs[idx],
+          isAI: false,
+          peerId: m.peerId
+        }));
+      }
+
+      startMatchFromConfig(configs, stageKey = 'meadow') {
+        this.currentStage = STAGES[stageKey] ? stageKey : 'meadow';
+        const isSpace = Boolean(STAGES[this.currentStage].isSpace);
+        this.players = configs.map((c, idx) => {
+          const p = new AnimalPlayer(idx, c.animal, c.x, c.dir, c.isAI, c.peerId);
+          p.isSpaceStage = isSpace;
+          return p;
+        });
+        this.localPlayerIndex = this.mode === 'online'
+          ? Math.max(0, this.players.findIndex(p => p.peerId === this.myPeerId))
+          : 0;
+
+        this.activeItem = null;
+        this.droppedBombs = [];
+        this.shockBullets = [];
+        this.fireballs = [];
+        this.fireballSpawnTimer = 210; // First volcano fireball after 3.5s
+        this.itemSpawnTimer = 340; // ~5.6s first spawn, then every 10s (600 frames)
+        this.effects = [];
+        this.particles = [];
+        const stageName = STAGES[this.currentStage].name;
+        this.banner = `「${stageName}」バトルスタート！`;
+        this.bannerTimer = 110;
+        this.running = true;
+
+        document.getElementById('lobby-overlay').classList.add('hidden');
+        document.getElementById('result-overlay').classList.add('hidden');
+        document.getElementById('btn-leave').classList.remove('hidden');
+        document.getElementById('jump-footer').classList.add('active');
+        this.updateSpecialButtonUI();
+      }
+
+      spawnRandomItem() {
+        const spawns = (STAGES[this.currentStage] || STAGES.meadow).itemSpawns;
+        const spot = spawns[Math.floor(Math.random() * spawns.length)];
+        const types = Object.keys(ITEM_TYPES);
+        const type = types[Math.floor(Math.random() * types.length)];
+        this.activeItem = {
+          x: spot.x,
+          y: spot.y,
+          type,
+          bobTick: 0
+        };
+      }
+
+      spawnBurst(x, y, color, count = 12, scale = 1.0) {
+        for (let i = 0; i < count; i++) {
+          const ang = (Math.PI * 2 * i) / count + Math.random() * 0.4;
+          const spd = (1.5 + Math.random() * 3.5) * scale;
+          this.particles.push(new PopParticle(
+            x, y,
+            Math.cos(ang) * spd,
+            Math.sin(ang) * spd - 1.2 * scale,
+            color,
+            (3 + Math.random() * 3) * scale
+          ));
+        }
+      }
+
+      updateSpecialButtonUI() {
+        const me = this.players[this.localPlayerIndex];
+        const btn = document.getElementById('special-btn');
+        const iconEl = document.getElementById('special-btn-icon');
+        const titleEl = document.getElementById('special-btn-title');
+        const subEl = document.getElementById('special-btn-sub');
+        if (!me || !btn) return;
+
+        if (iconEl && iconEl.dataset.animal !== me.animalKey) {
+          iconEl.dataset.animal = me.animalKey;
+          iconEl.innerHTML = '';
+          iconEl.appendChild(createPixelIconCanvas(me.animalKey, 2, false));
+        }
+        titleEl.textContent = me.spec.skillName;
+        if (me.specialCooldown > 0) {
+          btn.classList.add('cooldown');
+          const sec = (me.specialCooldown / 60).toFixed(1);
+          subEl.textContent = `あと ${sec} 秒`;
+        } else {
+          btn.classList.remove('cooldown');
+          subEl.textContent = 'つかえる！';
+        }
+      }
+
+      triggerBombShockwave(bomb) {
+        const bx = bomb.x;
+        const by = bomb.y - 16;
+        this.effects.push(new EffectRing(bx, by, 110, '#ef5350'));
+        this.spawnBurst(bx, by, '#ff7043', 18, 1.2);
+        sfx.bombBoom();
+
+        // Fire 8-directional shockwave bullets slightly faster than normal players (~5.3 px/frame)
+        const bulletSpeed = 5.3;
+        for (let k = 0; k < 8; k++) {
+          const ang = (Math.PI * 2 * k) / 8;
+          this.shockBullets.push({
+            x: bx,
+            y: by,
+            vx: Math.cos(ang) * bulletSpeed,
+            vy: Math.sin(ang) * bulletSpeed,
+            ownerIndex: bomb.ownerIndex,
+            life: 165
+          });
+        }
+      }
+
+      updateBombsAndBullets() {
+        const stagePlats = (STAGES[this.currentStage] || STAGES.meadow).platforms;
+
+        // 0. Volcano Stage Fireball Hazard (periodic falling fireballs with warning sign)
+        if (this.currentStage === 'volcano') {
+          this.fireballSpawnTimer--;
+          if (this.fireballSpawnTimer <= 0) {
+            this.fireballSpawnTimer = 240; // Every 4 seconds
+            const fx = Math.round(70 + Math.random() * (WORLD_W - 140));
+            this.fireballs.push({
+              x: fx,
+              y: -24,
+              vy: 4.3,
+              warnTimer: 55 // ~0.9s warning sign before falling
+            });
+          }
+        }
+
+        for (let i = this.fireballs.length - 1; i >= 0; i--) {
+          const fb = this.fireballs[i];
+          if (fb.warnTimer > 0) {
+            fb.warnTimer--;
+            continue;
+          }
+
+          const prevY = fb.y;
+          fb.y += fb.vy;
+          fb.vy = Math.min(7.5, fb.vy + 0.08);
+
+          // Hit check against players
+          let impacted = false;
+          for (const p of this.players) {
+            if (!p.alive || p.invulnTimer > 0 || p.downTimer > 0 || p.shellTimer > 0) continue;
+            const dist = Math.hypot(p.x - fb.x, (p.y - p.radius * 0.85) - fb.y);
+            if (dist < p.radius + 12) {
+              p.takeDamage(1, fb.x >= p.x ? -1 : 1, this);
+              impacted = true;
+              break;
+            }
+          }
+
+          // Impact on platforms or arena floor
+          if (!impacted) {
+            for (const plat of stagePlats) {
+              if (prevY <= plat.y && fb.y >= plat.y && fb.x >= plat.x - 8 && fb.x <= plat.x + plat.w + 8) {
+                impacted = true;
+                break;
+              }
+            }
+          }
+          if (!impacted && fb.y >= FLOOR_Y) {
+            impacted = true;
+          }
+
+          if (impacted) {
+            this.spawnBurst(fb.x, fb.y, '#ff5722', 10, 0.9);
+            sfx.bombBoom();
+            this.fireballs.splice(i, 1);
+          }
+        }
+
+        // 1. Dropped Bombs (fall down below player and detonate into 8-way bullets)
+        for (let i = this.droppedBombs.length - 1; i >= 0; i--) {
+          const b = this.droppedBombs[i];
+          const prevY = b.y;
+          b.y += b.vy;
+          b.vy += GRAVITY;
+
+          // Land on platform or arena floor
+          if (b.vy >= 0) {
+            for (const plat of stagePlats) {
+              if (prevY <= plat.y + 8 && b.y >= plat.y && b.x >= plat.x - 10 && b.x <= plat.x + plat.w + 10) {
+                b.y = plat.y;
+                b.vy = 0;
+                break;
+              }
+            }
+          }
+          if (b.y >= FLOOR_Y) {
+            b.y = FLOOR_Y;
+            b.vy = 0;
+          }
+
+          b.timer--;
+          if (b.timer <= 0) {
+            this.triggerBombShockwave(b);
+            this.droppedBombs.splice(i, 1);
+          }
+        }
+
+        // 2. 8-Directional Shockwave Bullets & Machinegun Bullets (stop at screen edges!)
+        for (let i = this.shockBullets.length - 1; i >= 0; i--) {
+          const sb = this.shockBullets[i];
+          sb.x += sb.vx;
+          sb.y += sb.vy;
+          sb.life--;
+
+          // Stop & disappear at left/right/top/floor edges instead of wrapping
+          if (sb.life <= 0 || sb.x <= 6 || sb.x >= WORLD_W - 6 || sb.y < 10 || sb.y > FLOOR_Y + 4) {
+            this.shockBullets.splice(i, 1);
+            continue;
+          }
+
+          // Hit check against players (owner is safe from their own bullets)
+          let hit = false;
+          const hitR = sb.isMg ? 6 : 10;
+          for (const p of this.players) {
+            if (!p.alive || p.index === sb.ownerIndex || p.invulnTimer > 0 || p.downTimer > 0) continue;
+            const dist = Math.hypot(p.x - sb.x, (p.y - p.radius * 0.85) - sb.y);
+            if (dist < p.radius + hitR) {
+              const knockDir = sb.vx >= 0 ? 1 : -1;
+              p.takeDamage(1, knockDir, this);
+              hit = true;
+              break;
+            }
+          }
+          if (hit) {
+            this.shockBullets.splice(i, 1);
+          }
+        }
+      }
+
+      resolveInteractions() {
+        // 1. Item pickup check (cannot pick up while knocked down)
+        if (this.activeItem) {
+          this.activeItem.bobTick++;
+          for (const p of this.players) {
+            if (!p.alive || p.downTimer > 0) continue;
+            const dist = Math.hypot(p.x - this.activeItem.x, (p.y - p.radius * 0.9) - this.activeItem.y);
+            if (dist < p.radius + 24) {
+              const t = this.activeItem.type;
+              this.activeItem = null;
+              sfx.itemGet();
+              this.spawnBurst(p.x, p.y - 25, ITEM_TYPES[t].color, 14);
+
+              if (t === 'bomb') {
+                // Drop bomb straight down beneath the player; explodes after 2.5s into 8-way bullets
+                this.droppedBombs.push({
+                  x: p.x,
+                  y: p.y,
+                  vy: 2.0,
+                  timer: 150,
+                  ownerIndex: p.index
+                });
+              } else if (t === 'dash') {
+                p.dashTimer = 340; // Speed & front attack
+              } else if (t === 'sword') {
+                p.swordTimer = 400; // Narrow & long downward blade
+              } else if (t === 'machinegun') {
+                p.machinegunTimer = 260; // Rapid-fire front bullets
+                p.machinegunCooldown = 0;
+              } else if (t === 'helmet') {
+                p.helmetTimer = 480; // Spiky helmet blocks stomps & hurts stomper
+              }
+              break;
+            }
+          }
+        }
+
+        // 2. Player-vs-Player Stomp, Item Hitboxes & Head-On Bounce
+        for (let i = 0; i < this.players.length; i++) {
+          const a = this.players[i];
+          if (!a.alive) continue;
+
+          for (let j = 0; j < this.players.length; j++) {
+            if (i === j) continue;
+            const b = this.players[j];
+            if (!b.alive) continue;
+
+            const dx = b.x - a.x;
+            const dy = b.y - a.y;
+            const dist = Math.hypot(dx, dy);
+
+            // A) Narrow & Long Downward Sword Attack Check
+            if (a.swordTimer > 0 && a.downTimer === 0 && b.invulnTimer === 0 && b.downTimer === 0) {
+              if (Math.abs(dx) < 22 && b.y > a.y + 6 && b.y < a.y + 96) {
+                b.takeDamage(1, a.dir, this);
+                a.vy = -8.5;
+                continue;
+              }
+            }
+
+            // B) Dash Front Body-Slam Check
+            if (a.dashTimer > 0 && a.downTimer === 0 && b.invulnTimer === 0 && b.downTimer === 0) {
+              const reach = a.radius + b.radius + 8;
+              const inFront = (a.dir === 1 && dx > 0 && dx < reach) || (a.dir === -1 && dx < 0 && dx > -reach);
+              if (inFront && Math.abs(dy) < Math.max(a.radius, b.radius) + 14) {
+                b.takeDamage(1, a.dir, this);
+                continue;
+              }
+            }
+
+            // C) Head-Stomp Check (Giant Turtle has extra-wide stomp reach!)
+            const stompWidth = a.animalKey === 'turtle'
+              ? Math.max(a.stompW + 10, b.stompW + 14)
+              : Math.max(a.stompW, b.stompW);
+            const stompVertOffset = b.radius - 2;
+            if (Math.abs(dx) < stompWidth && dist < a.radius + b.radius + (a.animalKey === 'turtle' ? 6 : -4)) {
+              const isAbove = a.downTimer === 0 && a.y < b.y - stompVertOffset && a.vy > 0.5;
+              if (isAbove && b.invulnTimer === 0 && b.downTimer === 0) {
+                if (b.helmetTimer > 0) {
+                  // Spiky Helmet blocks the stomp and damages the attacker instead!
+                  a.takeDamage(1, -a.dir, this);
+                  a.vy = -7.5;
+                } else {
+                  b.takeDamage(1, a.dir, this);
+                  a.vy = -7.8;
+                  a.isGrounded = false;
+                  a.canAirTurn = true;
+                  a.didAirTurn = false;
+                }
+              }
+            }
+          }
+        }
+
+        // D) Head-on / Side-by-Side Collision Bounce
+        // Knocked-down players and Giant Turtle inside Shell do NOT reverse direction!
+        for (let i = 0; i < this.players.length; i++) {
+          const a = this.players[i];
+          if (!a.alive) continue;
+
+          for (let j = i + 1; j < this.players.length; j++) {
+            const b = this.players[j];
+            if (!b.alive) continue;
+
+            const dx = b.x - a.x;
+            const dy = b.y - a.y;
+            const dist = Math.hypot(dx, dy);
+            const bounceVertTol = Math.max(a.radius, b.radius) * 0.65;
+
+            if (dist < a.radius + b.radius - 4 && Math.abs(dy) <= bounceVertTol) {
+              const pushDir = dx >= 0 ? 1 : -1;
+              const overlap = (a.radius + b.radius - 4) - dist;
+
+              const aLocked = a.downTimer > 0 || a.shellTimer > 0;
+              const bLocked = b.downTimer > 0 || b.shellTimer > 0;
+
+              if (!aLocked) {
+                a.x -= pushDir * (overlap * 0.55 + 4);
+                a.dir = -pushDir;
+                a.canAirTurn = false;
+              }
+              if (!bLocked) {
+                b.x += pushDir * (overlap * 0.55 + 4);
+                b.dir = pushDir;
+                b.canAirTurn = false;
+              }
+
+              if (!aLocked && !bLocked && (a.bounceCooldown === 0 || b.bounceCooldown === 0)) {
+                sfx.bounce();
+                this.spawnBurst((a.x + b.x) / 2, a.y - 24, '#ffffff', 3, 0.55);
+                a.bounceCooldown = 14;
+                b.bounceCooldown = 14;
+              }
+            }
+          }
+        }
+      }
+
+      checkWinner() {
+        const survivors = this.players.filter(p => p.alive);
+        if (survivors.length <= 1) {
+          this.running = false;
+          sfx.win();
+          document.getElementById('jump-footer').classList.remove('active');
+
+          const winEmoji = document.getElementById('winner-emoji');
+          const winTitle = document.getElementById('winner-title');
+          const winSub = document.getElementById('winner-sub');
+
+          if (survivors.length === 1) {
+            const w = survivors[0];
+            winEmoji.innerHTML = '';
+            winEmoji.appendChild(createPixelIconCanvas(w.animalKey, 4, false));
+            winTitle.textContent = `${w.index + 1}P (${w.spec.name}) のかち！`;
+            winSub.textContent = `のこり残機: ${w.lives} / 10`;
+          } else {
+            winEmoji.innerHTML = '';
+            winEmoji.appendChild(createPixelIconCanvas('stage_meadow', 4, false));
+            winTitle.textContent = 'ひきわけ！';
+            winSub.textContent = '同時に残機が0になりました';
+          }
+
+          document.getElementById('result-overlay').classList.remove('hidden');
+        }
+      }
+
+      // -----------------------------------------------------------------------
+      // Network State Sync (Host -> Guests)
+      // -----------------------------------------------------------------------
+      serializeState() {
+        return {
+          players: this.players.map(p => ({
+            x: p.x, y: p.y, vy: p.vy, dir: p.dir, lives: p.lives, alive: p.alive,
+            isGrounded: p.isGrounded, canAirTurn: p.canAirTurn, didAirTurn: p.didAirTurn,
+            downTimer: p.downTimer, invulnTimer: p.invulnTimer,
+            specialCooldown: p.specialCooldown, diveTimer: p.diveTimer,
+            stunTimer: p.stunTimer, shellTimer: p.shellTimer,
+            dashTimer: p.dashTimer, swordTimer: p.swordTimer,
+            machinegunTimer: p.machinegunTimer, helmetTimer: p.helmetTimer
+          })),
+          activeItem: this.activeItem,
+          droppedBombs: this.droppedBombs,
+          shockBullets: this.shockBullets,
+          fireballs: this.fireballs
+        };
+      }
+
+      applySyncedState(s) {
+        if (!s || !s.players) return;
+        s.players.forEach((ps, idx) => {
+          if (this.players[idx]) {
+            Object.assign(this.players[idx], ps);
+            this.players[idx].animTick++;
+          }
+        });
+        this.activeItem = s.activeItem;
+        this.droppedBombs = s.droppedBombs || [];
+        this.shockBullets = s.shockBullets || [];
+        this.fireballs = s.fireballs || [];
+        this.updateSpecialButtonUI();
+        this.checkWinner();
+      }
+
+      // -----------------------------------------------------------------------
+      // Main Loop (Update & Render)
+      // -----------------------------------------------------------------------
+      update() {
+        if (!this.running) return;
+
+        if (this.bannerTimer > 0) this.bannerTimer--;
+
+        // Guests render synced state from host
+        if (this.mode === 'online' && !this.isHost) {
+          return;
+        }
+
+        // Item spawn timer (~every 10 seconds = 600 frames)
+        if (!this.activeItem) {
+          this.itemSpawnTimer--;
+          if (this.itemSpawnTimer <= 0) {
+            this.spawnRandomItem();
+            this.itemSpawnTimer = 600;
+          }
+        }
+
+        for (const p of this.players) {
+          p.update(this);
+        }
+
+        this.updateBombsAndBullets();
+        this.resolveInteractions();
+
+        for (let i = this.effects.length - 1; i >= 0; i--) {
+          this.effects[i].update();
+          if (this.effects[i].alpha <= 0) this.effects.splice(i, 1);
+        }
+
+        for (let i = this.particles.length - 1; i >= 0; i--) {
+          this.particles[i].update();
+          if (this.particles[i].life <= 0) this.particles.splice(i, 1);
+        }
+
+        if (this.mode === 'online' && this.isHost) {
+          const payload = { type: 'STATE', state: this.serializeState() };
+          this.guestConns.forEach(c => { if (c.open) c.send(payload); });
+        }
+
+        this.updateSpecialButtonUI();
+        this.checkWinner();
+      }
+
+      drawArena(ctx) {
+        const st = STAGES[this.currentStage] || STAGES.meadow;
+
+        // Pixel-banded Stage Sky Background
+        ctx.fillStyle = st.skyTop;
+        ctx.fillRect(0, 0, WORLD_W, FLOOR_Y);
+        ctx.fillStyle = st.skyBottom;
+        ctx.fillRect(0, Math.floor(FLOOR_Y * 0.45), WORLD_W, Math.ceil(FLOOR_Y * 0.55));
+        // Dither pixel stripe between sky bands
+        for (let dx = 0; dx < WORLD_W; dx += 16) {
+          ctx.fillRect(dx, Math.floor(FLOOR_Y * 0.45) - 8, 8, 8);
+        }
+
+        if (st.isSpace) {
+          // Square Pixel Stars & Pixel Saturn Planet in Space Stage
+          ctx.fillStyle = '#ffffff';
+          for (let s = 0; s < 48; s++) {
+            const sx = Math.floor(((s * 197 + 43) % WORLD_W) / 4) * 4;
+            const sy = Math.floor(((s * 113 + 29) % (FLOOR_Y - 30)) / 4) * 4;
+            const sr = (s % 3 === 0) ? 6 : 4;
+            ctx.globalAlpha = 0.5 + ((s % 5) * 0.1);
+            ctx.fillRect(sx, sy, sr, sr);
+          }
+          ctx.globalAlpha = 1;
+
+          // Pixel Planet
+          ctx.fillStyle = '#5e35b1';
+          ctx.fillRect(748, 112, 64, 64);
+          ctx.fillStyle = '#7e57c2';
+          ctx.fillRect(756, 104, 48, 80);
+          ctx.fillStyle = '#d1c4e9';
+          ctx.fillRect(720, 140, 120, 8);
+        } else {
+          // Blocky Pixel Clouds
+          ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
+          const drawPixelCloud = (cx, cy, s) => {
+            const u = Math.round(12 * s);
+            ctx.fillRect(cx + u, cy - u, u * 4, u * 3);
+            ctx.fillRect(cx, cy, u * 6, u * 2);
+          };
+          drawPixelCloud(130, 110, 1.0);
+          drawPixelCloud(540, 88, 1.2);
+          drawPixelCloud(810, 136, 0.9);
+        }
+
+        // Pixel Wrap-around Edge Indicators
+        ctx.fillStyle = 'rgba(38, 166, 154, 0.5)';
+        for (let py = 72; py < FLOOR_Y; py += 16) {
+          ctx.fillRect(0, py, 6, 8);
+          ctx.fillRect(WORLD_W - 6, py, 6, 8);
+        }
+
+        // Floating Pixel Stage Platforms
+        for (const plat of st.platforms) {
+          ctx.fillStyle = st.platBase;
+          ctx.fillRect(plat.x, plat.y, plat.w, plat.h);
+          ctx.fillStyle = st.platTop;
+          ctx.fillRect(plat.x, plat.y, plat.w, 6);
+          ctx.fillStyle = 'rgba(0,0,0,0.22)';
+          ctx.fillRect(plat.x, plat.y + plat.h - 4, plat.w, 4);
+        }
+
+        // Main Pixel Arena Floor
+        ctx.fillStyle = st.floorBase;
+        ctx.fillRect(0, FLOOR_Y, WORLD_W, WORLD_H - FLOOR_Y);
+        ctx.fillStyle = st.floorTop;
+        ctx.fillRect(0, FLOOR_Y, WORLD_W, 16);
+        // Pixel grass/lava/stone teeth along floor edge
+        for (let fx = 0; fx < WORLD_W; fx += 24) {
+          ctx.fillRect(fx, FLOOR_Y + 16, 12, 6);
+        }
+      }
+
+      drawItem(ctx) {
+        if (!this.activeItem) return;
+        const spec = ITEM_TYPES[this.activeItem.type];
+        const floatY = Math.round(this.activeItem.y + Math.sin(this.activeItem.bobTick * 0.08) * 6);
+        const ix = Math.round(this.activeItem.x);
+
+        ctx.save();
+        // Pixel Item Box Frame
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(ix - 22, floatY - 22, 44, 44);
+        ctx.strokeStyle = spec.color;
+        ctx.lineWidth = 4;
+        ctx.strokeRect(ix - 22, floatY - 22, 44, 44);
+
+        const sprite = SPRITES[this.activeItem.type] || SPRITES.bomb;
+        drawPixelMatrix(ctx, sprite, ix, floatY, 3, false);
+
+        ctx.font = 'bold 11px monospace';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = (STAGES[this.currentStage] && STAGES[this.currentStage].isSpace) ? '#ffffff' : '#263238';
+        ctx.fillText(spec.name, ix, floatY + 34);
+        ctx.restore();
+      }
+
+      drawBombsAndBullets(ctx) {
+        // Draw Volcano stage warning signs & falling pixel fireballs
+        for (const fb of this.fireballs) {
+          const fx = Math.round(fb.x);
+          if (fb.warnTimer > 0) {
+            if (Math.floor(fb.warnTimer / 6) % 2 === 0) {
+              ctx.fillStyle = '#ff5722';
+              ctx.fillRect(fx - 12, 72, 24, 24);
+              ctx.fillStyle = '#ffeb3b';
+              ctx.fillRect(fx - 3, 76, 6, 10);
+              ctx.fillRect(fx - 3, 89, 6, 4);
+            }
+          } else {
+            const fy = Math.round(fb.y);
+            // Pixel tail
+            ctx.fillStyle = '#ff8a65';
+            ctx.fillRect(fx - 6, fy - 24, 12, 12);
+            // Outer fireball
+            ctx.fillStyle = '#e64a19';
+            ctx.fillRect(fx - 12, fy - 12, 24, 24);
+            // Inner flame
+            ctx.fillStyle = '#ff9800';
+            ctx.fillRect(fx - 8, fy - 8, 16, 16);
+            // Core
+            ctx.fillStyle = '#ffeb3b';
+            ctx.fillRect(fx - 4, fy - 4, 8, 8);
+          }
+        }
+
+        // Draw dropped pixel bombs ticking on the ground/platforms
+        for (const b of this.droppedBombs) {
+          const secs = Math.ceil(b.timer / 60);
+          const bx = Math.round(b.x);
+          const by = Math.round(b.y - 16);
+          drawPixelMatrix(ctx, SPRITES.bomb, bx, by, 3, false);
+
+          ctx.fillStyle = '#ff5252';
+          ctx.font = 'bold 14px monospace';
+          ctx.textAlign = 'center';
+          ctx.fillText(`${secs}`, bx, by - 22);
+        }
+
+        // Draw square pixel shockwave bullets & machinegun small bullets
+        for (const sb of this.shockBullets) {
+          const sx = Math.round(sb.x);
+          const sy = Math.round(sb.y);
+          if (sb.isMg) {
+            ctx.fillStyle = '#6a1b9a';
+            ctx.fillRect(sx - 6, sy - 6, 12, 12);
+            ctx.fillStyle = '#ce93d8';
+            ctx.fillRect(sx - 4, sy - 4, 8, 8);
+          } else {
+            ctx.fillStyle = '#ffeb3b';
+            ctx.fillRect(sx - 10, sy - 10, 20, 20);
+            ctx.fillStyle = '#ff5252';
+            ctx.fillRect(sx - 7, sy - 7, 14, 14);
+          }
+        }
+      }
+
+      drawHUD(ctx) {
+        if (!this.players.length) return;
+
+        const count = this.players.length;
+        const cardW = Math.min(230, (WORLD_W - 40 - (count - 1) * 12) / count);
+        const totalW = cardW * count + (count - 1) * 12;
+        const startX = (WORLD_W - totalW) / 2;
+
+        this.players.forEach((p, idx) => {
+          const x = startX + idx * (cardW + 12);
+          const y = 12;
+
+          ctx.save();
+          ctx.fillStyle = p.alive ? 'rgba(255, 255, 255, 0.92)' : 'rgba(220, 220, 220, 0.65)';
+          ctx.strokeStyle = idx === this.localPlayerIndex ? '#ff7043' : '#b2dfdb';
+          ctx.lineWidth = idx === this.localPlayerIndex ? 3 : 2;
+          ctx.beginPath();
+          ctx.roundRect(x, y, cardW, 52, 12);
+          ctx.fill();
+          ctx.stroke();
+
+          // Pixel Animal Icon & Name
+          const sprite = SPRITES[p.animalKey] || SPRITES.cat;
+          drawPixelMatrix(ctx, sprite, x + 24, y + 26, 2, false);
+
+          ctx.font = 'bold 13px sans-serif';
+          ctx.textAlign = 'left';
+          ctx.textBaseline = 'middle';
+          ctx.fillStyle = '#263238';
+          const youTag = idx === this.localPlayerIndex ? ' (あなた)' : '';
+          ctx.fillText(`${idx + 1}P ${p.spec.name}${youTag}`, x + 46, y + 15);
+
+          // Large Numeric HP Display
+          ctx.fillStyle = p.lives <= 3 ? '#ef5350' : '#ff7043';
+          ctx.font = 'bold 21px sans-serif';
+          ctx.textAlign = 'left';
+          ctx.fillText(`♥ ${p.lives}`, x + 46, y + 37);
+
+          ctx.restore();
+        });
+
+        // Start Banner
+        if (this.bannerTimer > 0 && this.banner) {
+          ctx.save();
+          ctx.fillStyle = 'rgba(255, 255, 255, 0.88)';
+          ctx.fillRect(0, WORLD_H / 2 - 40, WORLD_W, 80);
+          ctx.font = 'bold 38px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillStyle = '#e65100';
+          ctx.fillText(this.banner, WORLD_W / 2, WORLD_H / 2 + 13);
+          ctx.restore();
+        }
+      }
+
+      draw() {
+        const ctx = this.ctx;
+        ctx.clearRect(0, 0, WORLD_W, WORLD_H);
+
+        this.drawArena(ctx);
+        this.drawItem(ctx);
+        this.drawBombsAndBullets(ctx);
+
+        for (const p of this.players) {
+          p.draw(ctx);
+        }
+
+        for (const ef of this.effects) ef.draw(ctx);
+        for (const pt of this.particles) pt.draw(ctx);
+
+        if (this.running) {
+          this.drawHUD(ctx);
+        }
+      }
+
+      loop() {
+        this.update();
+        this.draw();
+        requestAnimationFrame(this.loop);
+      }
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      window.animalArena = new AnimalArenaGame();
+    });
+  </script>
+</body>
+</html>
